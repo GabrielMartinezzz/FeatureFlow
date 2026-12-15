@@ -1,16 +1,11 @@
 import {FormEvent,useEffect,useState} from 'react'
 import './index.css'
-type Role='user'|'product'|'project'|'dev'
-type Person={id:number,name:string,email:string,role:Role}
-type Item={id:number,code:string,title:string,description:string,author:string,author_id:number,created_at:string,status:string,priority:string|null,roadmap_order:number|null,deadline:string|null,dev_status:string,team:string,responsible:string|null}
-type History={id:number,kind:string,description:string,actor:string,created_at:string}
-type Page='dashboard'|'new'|'requests'|'detail'|'manage'|'roadmap'|'progress'|'deadlines'|'reports'|'development'
+import type { Role, Person, Item, History, Page } from "./types"
+import { api } from "./api"
+import { Badge, Panel } from "./components"
+import { date } from "./date"
 const profiles:{[k in Role]:{name:string,email:string,label:string}}={user:{name:'Tiago Martins',email:'tiago@roadmap.pt',label:'Utilizador do Produto'},product:{name:'Ricardo Sousa',email:'ricardo@roadmap.pt',label:'Product Manager'},project:{name:'Ana Ferreira',email:'ana@roadmap.pt',label:'Gestora de Projeto'},dev:{name:'Sofia Costa',email:'sofia@roadmap.pt',label:'Responsável de Desenvolvimento'}}
 const menus:{[k in Role]:[Page,string,string][]}={user:[['dashboard','Visão geral','◫'],['new','Novo pedido','＋'],['requests','Os meus pedidos','▤'],['roadmap','Roadmap','◈']],product:[['dashboard','Visão geral','◫'],['manage','Avaliar pedidos','▤'],['roadmap','Gerir roadmap','◈']],project:[['dashboard','Visão geral','◫'],['progress','Progresso','◷'],['deadlines','Prazos','▦'],['reports','Relatórios','▥']],dev:[['dashboard','Visão geral','◫'],['development','Desenvolvimento','⚙']]}
-async function api(path:string,method='GET',body?:unknown){const r=await fetch('/api'+path,{method,headers:{'Content-Type':'application/json'},credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||'Erro de comunicação');return data}
-function Badge({value}:{value:string|null|undefined}){const v=value||'—';return <span className={'badge '+(/Aprovado|Concluído|Alta/.test(v)?'badge-success':/Rejeitado|Atrasad/.test(v)?'badge-danger':/Pendente|Média|desenvolvimento/.test(v)?'badge-warning':'')}>{v}</span>}
-function date(s:string|null|undefined){return s?new Date(s.length===10?s+'T12:00:00':s).toLocaleDateString('pt-PT'):'Sem prazo definido'}
-function Panel({title,children}:{title:string,children:React.ReactNode}){return <section className="panel custom-panel"><div className="panel-head"><h2>{title}</h2></div><div className="panel-body">{children}</div></section>}
 function App(){const [user,setUser]=useState<Person|null>(null),[page,setPage]=useState<Page>('dashboard'),[items,setItems]=useState<Item[]>([]),[roadmap,setRoadmap]=useState<Item[]>([]),[selected,setSelected]=useState<number|null>(null),[history,setHistory]=useState<History[]>([]),[report,setReport]=useState<any>(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[message,setMessage]=useState('');const [email,setEmail]=useState(profiles.user.email),[password,setPassword]=useState('Demo12345!'),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[filter,setFilter]=useState('Todos'),[update,setUpdate]=useState(''),[difficulty,setDifficulty]=useState(''),[deadline,setDeadline]=useState(''),[team,setTeam]=useState('Equipa Atlas'),[responsible,setResponsible]=useState('');
 const refresh=async()=>{if(!user)return;const [a,b]=await Promise.all([api('/requests'),api('/roadmap')]);setItems(a.items);setRoadmap(b.items)};
 useEffect(()=>{api('/me').then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setBusy(false))},[]);

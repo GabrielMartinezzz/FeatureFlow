@@ -1,4 +1,6 @@
-import os, sqlite3, secrets
+import os
+import sqlite3
+import secrets
 from datetime import datetime, timezone
 from functools import wraps
 from flask import Flask, request, jsonify, session, send_from_directory
@@ -9,11 +11,17 @@ DB=os.environ.get('FEATUREFLOW_DB',os.path.join(ROOT,'featureflow.sqlite3'))
 app=Flask(__name__,static_folder='dist',static_url_path='')
 app.secret_key=os.environ.get('SECRET_KEY',secrets.token_hex(32))
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
-ROLES={'user','product','project','dev'}
+REQUEST_STATES = ('Pendente', 'Aprovado', 'Rejeitado')
+PRIORITIES = ('Baixa', 'Média', 'Alta')
+DEVELOPMENT_STATES = ('Por iniciar', 'Em desenvolvimento', 'Concluído')
 def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def conn():
  c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');return c
-def rows(cur):return [dict(x) for x in cur.fetchall()]
+def rows(cur):
+ return [dict(x) for x in cur.fetchall()]
+
+def request_items(c, sql, params=()):
+ return [item(c, row[0]) for row in c.execute(sql, params)]
 def init():
  with conn() as c:
   c.executescript('''CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,role TEXT NOT NULL);
@@ -73,7 +81,7 @@ def list_requests():
  with conn() as c:
   sql='SELECT id FROM requests';params=[]
   if session['role']=='user':sql+=' WHERE author_id=?';params.append(session['uid'])
-  sql+=' ORDER BY id DESC';ids=[r['id'] for r in c.execute(sql,params)];return jsonify(items=[item(c,i) for i in ids])
+  sql+=' ORDER BY id DESC';return jsonify(items=request_items(c,sql,params))
 @app.post('/api/requests')
 @require('user')
 def create_request():
@@ -105,7 +113,7 @@ def decision(id):
 @require('product')
 def priority(id):
  value=payload().get('priority')
- if value not in ('Baixa','Média','Alta'):return error('Prioridade inválida')
+ if value not in PRIORITIES:return error('Prioridade inválida')
  with conn() as c:
   r=item(c,id)
   if not r:return error('Pedido inexistente',404)
@@ -142,7 +150,7 @@ def reorder():
 @app.get('/api/roadmap')
 @require()
 def roadmap():
- with conn() as c:ids=[r[0] for r in c.execute('SELECT id FROM requests WHERE roadmap_order IS NOT NULL ORDER BY roadmap_order')];return jsonify(items=[item(c,i) for i in ids])
+ with conn() as c:return jsonify(items=request_items(c,'SELECT id FROM requests WHERE roadmap_order IS NOT NULL ORDER BY roadmap_order'))
 @app.patch('/api/requests/<int:id>/planning')
 @require('product','project')
 def planning(id):
@@ -183,8 +191,8 @@ def updates(id):
 @require('project')
 def reports():
  with conn() as c:
-  req={s:c.execute('SELECT COUNT(*) FROM requests WHERE status=?',(s,)).fetchone()[0] for s in ('Pendente','Aprovado','Rejeitado')}
-  dev={s:c.execute('SELECT COUNT(*) FROM requests WHERE roadmap_order IS NOT NULL AND dev_status=?',(s,)).fetchone()[0] for s in ('Por iniciar','Em desenvolvimento','Concluído')}
+  req={s:c.execute('SELECT COUNT(*) FROM requests WHERE status=?',(s,)).fetchone()[0] for s in REQUEST_STATES}
+  dev={s:c.execute('SELECT COUNT(*) FROM requests WHERE roadmap_order IS NOT NULL AND dev_status=?',(s,)).fetchone()[0] for s in DEVELOPMENT_STATES}
   return jsonify(requests=req,development=dev)
 @app.get('/')
 def index():return send_from_directory(app.static_folder,'index.html') if os.path.exists(os.path.join(app.static_folder,'index.html')) else jsonify(message='Execute npm run build e abra novamente.')
