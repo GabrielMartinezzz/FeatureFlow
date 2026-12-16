@@ -8,7 +8,7 @@ A interface utiliza a estrutura visual e o CSS do projeto Figma Make fornecido. 
 
 ## Instalação (macOS/Linux)
 ```bash
-cd FeatureFlow_Figma_Funcional
+cd FeatureFlow
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
